@@ -11,26 +11,24 @@ NICHE: ai-tools
 PRICE: $$15/mo
 
 ARCHITECTURE SPEC:
-A Next.js SaaS app that provides lightweight SDK/webhook monitoring for AI agent toolchains. Users integrate a simple monitoring library into their agent workflows to track file access, API calls, and command executions, with a dashboard showing alerts when agents exhibit unexpected behavior patterns.
+A Next.js SaaS app that provides lightweight monitoring SDKs/webhooks for AI agent toolchains. Users install monitoring hooks in their agent code, configure tripwire rules via a dashboard, and receive real-time alerts when agents access sensitive files, make unauthorized API calls, or execute risky commands.
 
 PLANNED FILES:
-- app/page.tsx
 - app/dashboard/page.tsx
-- app/api/webhooks/tripwire/route.ts
-- app/api/auth/[...nextauth]/route.ts
-- app/api/checkout/route.ts
-- components/TripwiresDashboard.tsx
+- app/dashboard/tripwires/page.tsx
+- app/dashboard/alerts/page.tsx
+- app/api/webhooks/agent-activity/route.ts
+- app/api/tripwires/route.ts
+- app/api/alerts/route.ts
+- components/TripwireConfig.tsx
 - components/AlertsList.tsx
-- components/IntegrationGuide.tsx
-- lib/tripwire-sdk.ts
-- lib/alert-engine.ts
-- lib/database.ts
-- lib/auth.ts
-- lib/lemon-squeezy.ts
-- types/tripwire.ts
+- components/AgentActivityLog.tsx
+- lib/monitoring-sdk.ts
+- lib/tripwire-engine.ts
+- lib/alert-dispatcher.ts
 - prisma/schema.prisma
 
-DEPENDENCIES: next, react, typescript, tailwindcss, prisma, @prisma/client, next-auth, @next-auth/prisma-adapter, @lemonsqueezy/lemonsqueezy.js, zod, lucide-react, recharts, date-fns, nodemailer, crypto
+DEPENDENCIES: next, tailwindcss, prisma, @prisma/client, lemonsqueezy.js, zod, react-hook-form, @hookform/resolvers, lucide-react, recharts, nodemailer, pusher, pusher-js
 
 REQUIREMENTS:
 - Next.js 15 with App Router (app/ directory)
@@ -38,7 +36,7 @@ REQUIREMENTS:
 - Tailwind CSS v4
 - shadcn/ui components (npx shadcn@latest init, then add needed components)
 - Dark theme ONLY — background #0d1117, no light mode
-- Lemon Squeezy checkout overlay for payments
+- Stripe Payment Link for payments (hosted checkout — use the URL directly as the Buy button href)
 - Landing page that converts: hero, problem, solution, pricing, FAQ
 - The actual tool/feature behind a paywall (cookie-based access after purchase)
 - Mobile responsive
@@ -58,9 +56,13 @@ REQUIREMENTS:
   to package.json dependencies and re-run npm install + npm run build until it passes.
 
 ENVIRONMENT VARIABLES (create .env.example):
-- NEXT_PUBLIC_LEMON_SQUEEZY_STORE_ID
-- NEXT_PUBLIC_LEMON_SQUEEZY_PRODUCT_ID
-- LEMON_SQUEEZY_WEBHOOK_SECRET
+- NEXT_PUBLIC_STRIPE_PAYMENT_LINK  (full URL, e.g. https://buy.stripe.com/test_XXX)
+- NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY  (pk_test_... or pk_live_...)
+- STRIPE_WEBHOOK_SECRET  (set when webhook is wired)
+
+BUY BUTTON RULE: the Buy button's href MUST be `process.env.NEXT_PUBLIC_STRIPE_PAYMENT_LINK`
+used as-is — do NOT construct URLs from a product ID, do NOT prepend any base URL,
+do NOT wrap it in an embed iframe. The link opens Stripe's hosted checkout directly.
 
 After creating all files:
 1. Run: npm install
@@ -70,8 +72,3 @@ After creating all files:
 
 Do NOT use placeholder text. Write real, helpful content for the landing page
 and the tool itself. The tool should actually work and provide value.
-
-
-PREVIOUS ATTEMPT FAILED WITH:
-Codex timed out after 600s
-Please fix the above errors and regenerate.

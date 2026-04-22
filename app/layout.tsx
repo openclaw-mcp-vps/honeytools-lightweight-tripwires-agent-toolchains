@@ -1,46 +1,51 @@
 import type { Metadata } from "next";
-import { Space_Grotesk, IBM_Plex_Mono } from "next/font/google";
-import Script from "next/script";
+import { IBM_Plex_Mono, Space_Grotesk } from "next/font/google";
 import "./globals.css";
 
-const sans = Space_Grotesk({
-  variable: "--font-sans",
+const headingFont = Space_Grotesk({
   subsets: ["latin"],
-  display: "swap"
+  variable: "--font-heading",
+  weight: ["400", "500", "600", "700"]
 });
 
-const mono = IBM_Plex_Mono({
-  variable: "--font-mono",
+const monoFont = IBM_Plex_Mono({
   subsets: ["latin"],
-  display: "swap",
+  variable: "--font-mono",
   weight: ["400", "500", "600"]
 });
 
 export const metadata: Metadata = {
-  metadataBase: new URL("https://honeytools.dev"),
-  title: "Honeytools | Lightweight tripwires for agent toolchains",
+  metadataBase: new URL("https://honeytools.app"),
+  title: {
+    default: "Honeytools | Lightweight Tripwires For Agent Toolchains",
+    template: "%s | Honeytools"
+  },
   description:
-    "Honeytools monitors AI agent file access, API calls, and command execution. Catch risky behavior early with actionable tripwire alerts.",
+    "Deploy lightweight tripwires that detect risky AI agent behavior across file access, API calls, and shell command execution before incidents escalate.",
+  applicationName: "Honeytools",
   keywords: [
     "AI agent monitoring",
-    "tripwire alerts",
-    "agent toolchain security",
-    "agent observability",
-    "Lemon Squeezy SaaS"
+    "tripwires",
+    "agent toolchains",
+    "security alerts",
+    "command execution monitoring"
   ],
   openGraph: {
     title: "Honeytools: lightweight tripwires for agent toolchains",
     description:
-      "Detect suspicious file access, API calls, and commands before your agents cause production damage.",
-    url: "https://honeytools.dev",
-    siteName: "Honeytools",
-    type: "website"
+      "Catch unsafe agent actions with real-time tripwires for file access, API calls, and command execution patterns.",
+    type: "website",
+    url: "https://honeytools.app",
+    siteName: "Honeytools"
   },
   twitter: {
     card: "summary_large_image",
     title: "Honeytools: lightweight tripwires for agent toolchains",
     description:
-      "Set tripwires for agent workflows and get high-signal alerts when behavior drifts into risky territory."
+      "Detect risky AI agent behavior before it impacts production systems."
+  },
+  alternates: {
+    canonical: "/"
   }
 };
 
@@ -50,11 +55,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={`${sans.variable} ${mono.variable}`}>
-      <body className="bg-[#0d1117] text-[#c9d1d9] [font-family:var(--font-sans)] antialiased">
-        <Script src="https://assets.lemonsqueezy.com/lemon.js" strategy="afterInteractive" />
-        {children}
-      </body>
+    <html lang="en" className={`${headingFont.variable} ${monoFont.variable}`}>
+      <body className="bg-[#0d1117] text-[#e6edf3] antialiased">{children}</body>
     </html>
   );
 }

@@ -1,75 +1,143 @@
-import { AlertTriangle, ShieldAlert, ShieldX } from "lucide-react";
-import { formatDistanceToNowStrict } from "date-fns";
-import type { TripwireAlert } from "@/types/tripwire";
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import Pusher from "pusher-js";
+import { AlertTriangle, CheckCheck } from "lucide-react";
+import { AlertRecord } from "@/lib/types";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+
+const severityVariant: Record<AlertRecord["severity"], "low" | "medium" | "high" | "critical"> = {
+  low: "low",
+  medium: "medium",
+  high: "high",
+  critical: "critical"
+};
+
+const statusVariant: Record<AlertRecord["status"], "open" | "acknowledged"> = {
+  open: "open",
+  acknowledged: "acknowledged"
+};
 
 interface AlertsListProps {
-  alerts: TripwireAlert[];
+  initialAlerts: AlertRecord[];
 }
 
-const severityStyles: Record<TripwireAlert["severity"], string> = {
-  critical: "border-[#f85149]/40 bg-[#f85149]/10 text-[#ff7b72]",
-  high: "border-[#db6d28]/40 bg-[#db6d28]/10 text-[#ffa657]",
-  medium: "border-[#d29922]/40 bg-[#d29922]/10 text-[#e3b341]",
-  low: "border-[#2f81f7]/40 bg-[#2f81f7]/10 text-[#79c0ff]"
-};
+export function AlertsList({ initialAlerts }: AlertsListProps) {
+  const [alerts, setAlerts] = useState<AlertRecord[]>(initialAlerts);
+  const [loading, setLoading] = useState(false);
 
-const statusStyles: Record<TripwireAlert["status"], string> = {
-  open: "text-[#ff7b72]",
-  acknowledged: "text-[#e3b341]",
-  resolved: "text-[#3fb950]"
-};
+  async function loadAlerts() {
+    setLoading(true);
+    const response = await fetch("/api/alerts?limit=120", { cache: "no-store" });
 
-function severityIcon(severity: TripwireAlert["severity"]): JSX.Element {
-  if (severity === "critical") {
-    return <ShieldX className="h-4 w-4" />;
+    if (response.ok) {
+      const payload = (await response.json()) as { alerts: AlertRecord[] };
+      setAlerts(payload.alerts);
+    }
+
+    setLoading(false);
   }
 
-  if (severity === "high") {
-    return <ShieldAlert className="h-4 w-4" />;
-  }
+  useEffect(() => {
+    const interval = setInterval(() => {
+      void loadAlerts();
+    }, 8000);
 
-  return <AlertTriangle className="h-4 w-4" />;
-}
+    return () => clearInterval(interval);
+  }, []);
 
-export default function AlertsList({ alerts }: AlertsListProps): JSX.Element {
-  if (!alerts.length) {
-    return (
-      <div className="rounded-xl border border-[#30363d] bg-[#161b22] p-5 text-sm text-[#8b949e]">
-        No alerts in this time window. Send events to <code className="text-[#79c0ff]">/api/webhooks/tripwire</code> to start monitoring.
-      </div>
-    );
+  useEffect(() => {
+    const key = process.env.NEXT_PUBLIC_PUSHER_KEY;
+    const cluster = process.env.NEXT_PUBLIC_PUSHER_CLUSTER;
+
+    if (!key || !cluster) {
+      return;
+    }
+
+    const pusher = new Pusher(key, { cluster });
+    const channelName = process.env.NEXT_PUBLIC_PUSHER_CHANNEL ?? "honeytools-alerts";
+    const channel = pusher.subscribe(channelName);
+
+    channel.bind("new-alert", () => {
+      void loadAlerts();
+    });
+
+    return () => {
+      pusher.unsubscribe(channelName);
+      pusher.disconnect();
+    };
+  }, []);
+
+  const openCount = useMemo(
+    () => alerts.filter((alert) => alert.status === "open").length,
+    [alerts]
+  );
+
+  async function acknowledge(alertId: string) {
+    const response = await fetch("/api/alerts", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ alertId })
+    });
+
+    if (response.ok) {
+      await loadAlerts();
+    }
   }
 
   return (
-    <div className="space-y-3">
-      {alerts.map((alert) => (
-        <article
-          key={alert.id}
-          className="rounded-xl border border-[#30363d] bg-[#11161d] p-4 shadow-[0_0_0_1px_rgba(110,118,129,0.08)]"
-        >
-          <header className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <span
-                className={`inline-flex items-center gap-2 rounded-full border px-2.5 py-1 text-xs font-semibold uppercase tracking-wide ${severityStyles[alert.severity]}`}
-              >
-                {severityIcon(alert.severity)}
-                {alert.severity}
-              </span>
-              <p className="text-sm font-semibold text-[#f0f6fc]">{alert.title}</p>
-            </div>
-            <p className="text-xs text-[#8b949e]">
-              {formatDistanceToNowStrict(new Date(alert.createdAt), { addSuffix: true })}
-            </p>
-          </header>
-
-          <p className="mt-2 text-sm text-[#c9d1d9]">{alert.description}</p>
-
-          <footer className="mt-3 flex flex-wrap items-center gap-3 text-xs text-[#8b949e]">
-            <span>Rule: {alert.ruleId}</span>
-            <span className={statusStyles[alert.status]}>Status: {alert.status}</span>
-          </footer>
-        </article>
-      ))}
-    </div>
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2">
+          <AlertTriangle size={18} className="text-[#f4b250]" />
+          Alert Feed
+        </CardTitle>
+        <CardDescription>
+          {openCount} open alerts across your latest monitored agent activity.
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        {loading ? <p className="mb-3 text-sm text-[#98acc3]">Refreshing alerts...</p> : null}
+        {alerts.length === 0 ? (
+          <p className="text-sm text-[#98acc3]">No alerts yet. Your tripwires are quiet right now.</p>
+        ) : (
+          <ul className="space-y-3">
+            {alerts.map((alert) => (
+              <li key={alert.id} className="rounded-lg border border-[#2a3b52] bg-[#0f1825] p-4">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <p className="font-semibold text-[#eaf1f8]">{alert.tripwireName}</p>
+                    <p className="mt-1 text-sm text-[#98adc6]">{alert.reason}</p>
+                    <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
+                      <Badge variant={severityVariant[alert.severity]}>{alert.severity}</Badge>
+                      <Badge variant={statusVariant[alert.status]}>{alert.status}</Badge>
+                      <Badge variant="default">{alert.action}</Badge>
+                      <code className="rounded bg-[#0b1220] px-2 py-1 text-[#8cb0d9]">{alert.agentId}</code>
+                    </div>
+                    <p className="mt-2 text-xs text-[#7d91ab]">
+                      {new Date(alert.createdAt).toLocaleString()}
+                    </p>
+                  </div>
+                  {alert.status === "open" ? (
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => {
+                        void acknowledge(alert.id);
+                      }}
+                    >
+                      <CheckCheck size={15} className="mr-1" />
+                      Acknowledge
+                    </Button>
+                  ) : null}
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </CardContent>
+    </Card>
   );
 }
